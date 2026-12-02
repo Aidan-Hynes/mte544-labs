@@ -5,11 +5,12 @@ from a_star import *
 POINT_PLANNER=0; TRAJECTORY_PLANNER=1
 
 class planner:
-    def __init__(self, type_, mapName="room", heuristic="euclidean"):
+    def __init__(self, type_, mapName="room", heuristic="euclidean", loggerName="astarWaypoints.csv"):
 
         self.type=type_
         self.mapName=mapName
         self.heuristic=heuristic
+        self.path_logger = Logger(loggerName, ["x", "y"])
 
     
     def plan(self, startPose, endPose):
@@ -64,6 +65,9 @@ class planner:
         #    list of waypoints [[x0, y0], [x1, y1], ...] so decisions.py can index it.
         Path = list(map(lambda cell: list(self.m_utilites.cell_2_position(cell)), cell_path))
 
+        if Path:
+            for wp in Path:
+                self.path_logger.log_values([wp[0], wp[1]])
 
 
         # TODO PART 5 return the path as list of [x,y]
