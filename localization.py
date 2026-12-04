@@ -73,9 +73,7 @@ class localization(Node):
                         0,
                         0])        
             
-            # TODO PART 5 Put the Q and R matrices
-            # that you conclude from lab Three
-            # DONE
+            # The Q, R and P matrices from earlier labs
             Q=np.eye(6) * 0.1
             R=np.eye(4) * 0.4
             P=np.eye(6) * 0.1

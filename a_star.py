@@ -77,16 +77,17 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
         :return:
     """
 
-    # TODO PART 4 Create start and end node with initized values for g, h and f
-    # Use None as parent if not defined
+    # Create start and end node with initized values for g, h and f
+    # start node with start value
     start_node = Node(None, start)
-    start_node.g = 0 # cost from start Node, initial path cost
-    start_node.h = compute_heuristic(start_node.position, end, heuristic)     # heuristic estimated cost to end Node
-    start_node.f = start_node.g + start_node.h
+    start_node.g = 0 # cost from start Node, initial path cost, is zero at start
+    start_node.h = compute_heuristic(start_node.position, end, heuristic) # heuristic estimated cost to end Node
+    start_node.f = start_node.g + start_node.h # total cost
 
+    # end node with end node value
     end_node = Node(None, end)
-    end_node.g = float('inf') # set a very large value, so any path has lower cost
-    end_node.h = 0 # heuristic estimated cost to end Node
+    end_node.g = float('inf') # set a very large value, so any path has lower cost. Path to end is not discovered yet
+    end_node.h = 0 # heuristic estimated cost to end Node, will be zero for the end node
     end_node.f = end_node.g + end_node.h
 
     # Initialize both yet_to_visit and visited dictionary
@@ -105,8 +106,7 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
     outer_iterations = 0
     max_iterations = (len(maze) // 2) ** 10
 
-    # TODO PART 4 what squares do we search . serarch movement is left-right-top-bottom
-    # (4 or 8 movements) from every positon
+    # The squares we want to search. we are doing 8 movements
     move = [[-1, 0],  # go up
             [0, -1],  # go left
             [1, 0],  # go down
@@ -133,11 +133,10 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
                 c) if child in yet_to_visit dict then ignore it
                 d) else move the child to yet_to_visit dict
     """
-    # TODO PART 4 find maze has got how many rows and columns
+    # find size of maze
     no_rows, no_columns = np.shape(maze)
 
     # Loop until you find the end
-
     while len(yet_to_visit_dict) > 0:
 
         # Every time any node is referred from yet_to_visit list, counter of limit operation incremented
@@ -147,6 +146,7 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
         current_node = None
         current_fscore = None
         for position, node in yet_to_visit_dict.items():
+            # take the lowest f score node
             if current_fscore is None or node.f < current_fscore:
                 current_fscore = node.f
                 current_node = node
@@ -171,11 +171,12 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
 
         for new_position in move:
 
-            # TODO PART 4 Get node position
+            # get node position based on current node
+            # and one of 8 movements
             node_position = (current_node.position[0] + new_position[0],
                              current_node.position[1] + new_position[1])
 
-            # TODO PART 4 Make sure within range (check if within maze boundary)
+            # Check that the child is within the maze.
             if (node_position[0] > (no_rows - 1) or
                 node_position[0] < 0 or
                 node_position[1] > (no_columns - 1) or
@@ -183,6 +184,7 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
                 continue
 
             # Make sure walkable terrain
+            # if cost is greater than 0.8 it is a wall
             if maze[node_position[0], node_position[1]] > 0.8:
                 continue
 
@@ -196,25 +198,28 @@ def search(maze, start, end, heuristic="euclidean", cost_weight=10.0):
 
         for child in children:
 
-            # TODO PART 4 Child is on the visited dict (use get method to check if child is in visited dict, if not found then default value is False)
+            # Child is on the visited dict (use get method to check if child is in visited dict, if not found then default value is False)
             if visited_dict.get(child.position, False):
                 continue
 
-            # TODO PART 4 Create the f, g, and h values
+            # Create the f, g, and h values
             # Step distance (1.0 for cardinal, sqrt(2) for diagonal) + likelihood field penalty
             # 1.0 for left/right/up/down moves and sqrt(2) for angled moves.
             step_cost = sqrt((child.position[0] - current_node.position[0]) ** 2 +
                              (child.position[1] - current_node.position[1]) ** 2)
 
+            # terrain cost. The cost_weight defines how strongly we avoid 
+            # entering the 'danger zone' around walls we set using the laser_sig value
+            # we implemented this to generate smoother turns around walls
             terrain_cost = cost_weight * maze[child.position[0], child.position[1]]
 
+            # add up cost to current node
             child.g = current_node.g + step_cost + terrain_cost
 
-            # from start
-            # child.g = current_node.g + step_cost
-
-            # to end
+            # compute the heuristic cost to the end node
             child.h = compute_heuristic(child.position, end_node.position, heuristic)
+
+            # add g and h together
             child.f = child.g + child.h
 
             # Child is already in the yet_to_visit list and g cost is already lower

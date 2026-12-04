@@ -42,10 +42,10 @@ class decision_maker(Node):
         
         publishing_period=1/rate
 
-        # TODO PART 5 choose your threshold
-        self.reachThreshold=0.15 # 0.15 meters, ADJUST IF NEEDED
+        # threshold to move to next point
+        self.reachThreshold=0.1 # 10cm
 
-        # TODO PART 5 your localization type
+        # in simulation, use rawSensors
         self.localizer=localization(rawSensors)
 
 
@@ -56,7 +56,7 @@ class decision_maker(Node):
 
         
         elif motion_type==TRAJECTORY_PLANNER:
-            # TODO PART 5 Put the gains that you concluded from lab 2
+            # These are the PID gains from our previous labs
             self.controller=trajectoryController(klp=0.2, klv=0.5, kap=0.9, kav=0.5)      
             self.planner=planner(TRAJECTORY_PLANNER, heuristic=heuristic)
         
@@ -165,9 +165,6 @@ def main(args=None):
     
     
     init()
-
-    # TODO: not used we can delete this later
-    odom_qos=QoSProfile(reliability=2, durability=2, history=1, depth=10)
     
     if args.motion == "point":
         DM=decision_maker(Twist, "/cmd_vel", 10, motion_type=POINT_PLANNER, heuristic=args.heuristic)
@@ -189,6 +186,7 @@ def main(args=None):
 if __name__=="__main__":
     argParser=argparse.ArgumentParser(description="point or trajectory") 
     argParser.add_argument("--motion", type=str, default="trajectory")
+    # add in our heuristic as an argument (either euclidean or mahattan)
     argParser.add_argument("--heuristic", type=str, default="euclidean")
     args = argParser.parse_args()
 
