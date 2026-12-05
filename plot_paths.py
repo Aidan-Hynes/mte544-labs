@@ -1,12 +1,13 @@
-"""Plot the map, the planned A* path and the odometry path on one figure.
+"""Plots the map with the planned A* path and the odometry path for each run.
 
 Usage:
-    python3 plot_paths.py                         # every run folder found here
-    python3 plot_paths.py HardPathManhattanReal   # only the given run folder(s)
-    python3 plot_paths.py --show                  # also open the figures
+    python3 plot_paths.py                         # plot every run folder in this directory
+    python3 plot_paths.py HardPathManhattanReal   # plot only the given run folder(s)
+    python3 plot_paths.py --show                  # also display the figures
 
-A run folder holds astarWaypoints.csv and robotPose.csv (or robot_pose.csv).
-Figures are saved to plots/<run folder>_path.png. ROS is not required.
+Each run folder needs astarWaypoints.csv and robotPose.csv (or robot_pose.csv
+for the in-lab runs). Figures are saved to plots/<run folder>_path.png.
+Does not need ROS to run.
 """
 import argparse
 import csv
@@ -17,16 +18,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 WAYPOINT_FILE = "astarWaypoints.csv"
-POSE_FILES = ("robotPose.csv", "robot_pose.csv")
-OCCUPIED_BELOW = 10  # same obstacle threshold as mapUtilities.py
-MARGIN = 0.4  # metres of space around the plotted data
+POSE_FILES = ("robotPose.csv", "robot_pose.csv")  # sim and in-lab file names
+OCCUPIED_BELOW = 10  # pixel values below this are obstacles, same as mapUtilities.py
+MARGIN = 0.4  # padding around the plot in m
 
 
 def read_xy(filename):
-    """Return the first two columns (x, y) of a logger CSV as an (N, 2) array."""
+    """Read the x and y columns of a logged CSV into an (N, 2) array."""
     with open(filename, newline="") as file:
         reader = csv.reader(file, skipinitialspace=True)
-        next(reader, None)  # header
+        next(reader, None)  # skip header
         points = [[float(row[0]), float(row[1])] for row in reader if row]
     if not points:
         raise ValueError(f"{filename} contains no data")
@@ -34,14 +35,15 @@ def read_xy(filename):
 
 
 def read_map(yaml_file):
-    """Return (image, resolution, origin_x, origin_y) for a ROS map.
+    """Load the map image and its resolution and origin from the yaml file.
 
-    The PGM is expected beside the YAML with the same name, as in mapUtilities.
+    The .pgm file should be in the same folder with the same name as the yaml.
     """
     text = Path(yaml_file).read_text()
     resolution = float(re.search(r"resolution:\s*(\S+)", text).group(1))
     origin = re.search(r"origin:\s*\[([^\]]+)\]", text).group(1).split(",")
 
+    # Parse the binary PGM header (width, height, max value), skipping comments
     data = Path(yaml_file).with_suffix(".pgm").read_bytes()
     header = re.match(
         rb"P5\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+(?:#[^\n]*\n\s*)*(\d+)\s", data)
@@ -55,6 +57,7 @@ def read_map(yaml_file):
 
 
 def find_pose_file(run):
+    """Return the pose log in a run folder, or None if there isn't one."""
     for name in POSE_FILES:
         if (run / name).is_file():
             return run / name
@@ -62,7 +65,11 @@ def find_pose_file(run):
 
 
 def run_title(run):
-    """'HardPathManhattanReal' -> 'In-Lab (Real Robot): Hard Path, Manhattan Heuristic'."""
+    """Build the plot title from the folder name.
+
+    e.g. HardPathManhattanReal -> In-Lab (Real Robot): Hard Path, Manhattan Heuristic
+    Folder names that don't match this pattern are just split into words.
+    """
     name = run.resolve().name
     match = re.fullmatch(r"(\w+)Path(Manhattan|Euclidean)(Real|Sim)", name)
     if match is None:
@@ -73,6 +80,7 @@ def run_title(run):
 
 
 def plot_run(run, map_file, output_dir):
+    """Plot one run (map, planned path, odometry, start and goal) and save it."""
     pose_file = find_pose_file(run)
     if pose_file is None or not (run / WAYPOINT_FILE).is_file():
         raise FileNotFoundError(
@@ -85,14 +93,16 @@ def plot_run(run, map_file, output_dir):
 
     figure, axis = plt.subplots(figsize=(9, 6.5))
 
-    # Image row 0 is the top of the map; the origin is its bottom-left corner.
+    # Draw only the occupied pixels. Row 0 of the image is the top of the map
+    # and the yaml origin is the bottom left corner, so the extent puts the
+    # image in world coordinates.
     occupied = image < OCCUPIED_BELOW
     axis.imshow(np.ma.masked_where(~occupied, np.zeros(image.shape)),
                 cmap="gray", vmin=0, vmax=1, origin="upper",
                 interpolation="nearest", zorder=1,
                 extent=(origin_x, origin_x + width * resolution,
                         origin_y, origin_y + height * resolution))
-    # Empty line so that the obstacles get a legend entry
+    # imshow doesn't add a legend entry, so add one with an empty plot
     axis.plot([], [], "s", color="black", label="Map obstacles")
 
     axis.plot(*planned.T, "--", color="#257de0", linewidth=2, zorder=3,
@@ -100,6 +110,7 @@ def plot_run(run, map_file, output_dir):
     axis.plot(*odometry.T, "-", color="#f47230", linewidth=2, zorder=2,
               label="Odometry path")
 
+    # Start and end come from odometry, goal is the last A* waypoint
     marker = dict(linestyle="none", markeredgecolor="black", zorder=4)
     axis.plot(*odometry[0], "o", color="white", markersize=10,
               label="Robot start", **marker)
@@ -108,8 +119,8 @@ def plot_run(run, map_file, output_dir):
     axis.plot(*odometry[-1], "D", color="white", markersize=6,
               label="Robot end", **marker)
 
-    # Zoom to the obstacles and paths; the map image has a lot of empty border.
-    # Percentiles keep stray map pixels from stretching the view.
+    # The map image has a lot of empty space around the room, so zoom to the
+    # obstacles and paths. Percentiles ignore a few stray obstacle pixels.
     rows, columns = np.nonzero(occupied)
     obstacles = np.column_stack((origin_x + (columns + 0.5) * resolution,
                                  origin_y + (height - rows - 0.5) * resolution))
@@ -125,6 +136,7 @@ def plot_run(run, map_file, output_dir):
     axis.set_ylabel("Y position (m)")
     axis.grid(True, color="0.85", linewidth=0.8)
     axis.set_axisbelow(True)
+    # Legend goes below the plot so it doesn't cover the map
     axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3)
     figure.tight_layout()
 
@@ -143,6 +155,7 @@ def main():
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()
 
+    # With no folders given, plot every folder that has both log files
     runs = args.runs or sorted(
         d for d in here.iterdir()
         if (d / WAYPOINT_FILE).is_file() and find_pose_file(d))
