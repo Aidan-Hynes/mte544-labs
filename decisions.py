@@ -43,7 +43,7 @@ class decision_maker(Node):
         publishing_period=1/rate
 
         # threshold to move to next point
-        self.reachThreshold=0.1 # 10cm
+        self.reachThreshold=0.15 # 15cm
 
         # in simulation, use rawSensors
         self.localizer=localization(rawSensors)
